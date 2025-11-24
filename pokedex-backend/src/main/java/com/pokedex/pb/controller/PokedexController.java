@@ -1,13 +1,13 @@
 package com.pokedex.pb.controller;
 
+import com.pokedex.pb.dto.PokemonListResponse;
 import com.pokedex.pb.dto.PokemonResponse;
 import com.pokedex.pb.service.PokedexService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequestMapping("/pokemons")
 public class PokedexController {
     private final PokedexService pokedexService;
 
@@ -16,7 +16,12 @@ public class PokedexController {
     }
 
     @GetMapping("/{name}")
-    public PokemonResponse getPokemon(@PathVariable String name) {
-        return pokedexService.getPokemon(name.toLowerCase());
+    public ResponseEntity<PokemonResponse> getPokemon(@PathVariable String name) {
+        return ResponseEntity.ok().body(pokedexService.getPokemon(name.toLowerCase()));
+    }
+
+    @GetMapping()
+    public  ResponseEntity<PokemonListResponse> getPokemonList() {
+        return ResponseEntity.ok().body(pokedexService.getPokemonList());
     }
 }

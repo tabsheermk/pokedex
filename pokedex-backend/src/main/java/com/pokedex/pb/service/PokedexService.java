@@ -1,5 +1,6 @@
 package com.pokedex.pb.service;
 
+import com.pokedex.pb.dto.PokemonListResponse;
 import com.pokedex.pb.dto.PokemonResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -20,6 +21,14 @@ public class PokedexService {
                 .uri("/pokemon/{id}", nameOrId)
                 .retrieve()
                 .bodyToMono(PokemonResponse.class)
+                .block();
+    }
+
+    public PokemonListResponse getPokemonList() {
+        return pokeClient.get()
+                .uri("/pokemon?limit=10000")
+                .retrieve()
+                .bodyToMono(PokemonListResponse.class)
                 .block();
     }
 }
