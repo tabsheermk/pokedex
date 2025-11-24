@@ -9,7 +9,7 @@ public class WebClientConfig {
     @Bean
     public WebClient pokeApiClient() {
         return WebClient.builder()
-                .baseUrl("https://pokeapi.co/docs/v2")
+                .baseUrl("https://pokeapi.co/api/v2")
                 .build();
     }
 }
