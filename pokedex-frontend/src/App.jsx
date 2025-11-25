@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
 import PokemonCard from "./components/PokemonCard";
+import SearchBar from "./components/SearchBar";
 
 export default function App() {
   const [pokemon, setPokemon] = useState({});
   const backendUrl = import.meta.env.VITE_APP_BACKEND_URL;
-  // const [name, setName] = useState("");
-  const [pokemonList, setPokemonList] = useState([]);
-  const cached = localStorage.getItem("pokemonList");
-
-  if (cached.length > 0) {
-    setPokemonList(JSON.parse(cached));
-  }
+  const [selectedName, setSelectedName] = useState("");
+  const [loadingPokemon, setLoadingPokemon] = useState(false);
+  const [pokemonError, setPokemonError] = useState(null);
+  const [pokemonList, setPokemonList] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("pokemonList")) || [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     if (pokemonList.length > 0) return;
@@ -26,24 +30,64 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch(`${backendUrl}/pokemons/pikachu`)
-      .then((res) => res.json())
-      .then((data) => setPokemon(data));
+    if (!selectedName) return;
 
-    console.log(pokemon);
-  }, []);
+    let cancelled = false;
+    setLoadingPokemon(true);
+    setPokemonError(null);
+
+    (async () => {
+      try {
+        const res = await fetch(`${backendUrl}/pokemons/${selectedName}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!cancelled) setPokemon(data);
+      } catch (e) {
+        if (!cancelled) setPokemonError(e.message || "Failed to load Pokémon");
+      } finally {
+        if (!cancelled) setLoadingPokemon(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedName]);
+
+  function handlePokemonSelect(item) {
+    console.log("Selected:", item);
+    const name = typeof item === "string" ? item : item?.name;
+    if (!name) return;
+    setSelectedName(name.toLowerCase());
+  }
 
   return (
-    <div className="text-red-900 bg-gray-100">
-      <PokemonCard
-        id={pokemon.id}
-        name={pokemon.name}
-        sprites={pokemon.sprites}
-        types={pokemon.types}
-        abilities={pokemon.abilities}
-        stats={pokemon.stats}
+    <div className="p-6 space-y-6">
+      <h1 className="text-2xl font-semibold">Pokédex</h1>
+
+      <SearchBar
+        pokemonList={pokemonList}
+        onPokemonSelect={handlePokemonSelect}
       />
-      Hello, World
+
+      {/* Detail pane */}
+      <div className="mt-6">
+        {!selectedName && (
+          <p className="text-gray-600">Select a Pokémon to view details.</p>
+        )}
+        {loadingPokemon && <p>Loading Pokémon…</p>}
+        {pokemonError && <p className="text-red-600">Error: {pokemonError}</p>}
+        {!loadingPokemon && !pokemonError && pokemon && (
+          <PokemonCard
+            id={pokemon.id}
+            name={pokemon.name}
+            sprites={pokemon.sprites}
+            types={pokemon.types}
+            abilities={pokemon.abilities}
+            stats={pokemon.stats}
+          />
+        )}
+      </div>
     </div>
   );
 }
