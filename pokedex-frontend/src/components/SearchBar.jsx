@@ -8,10 +8,10 @@ export default function SearchBar({ pokemonList = [], onPokemonSelect }) {
 
   const debounceTimeout = useRef(null);
   const containerRef = useRef(null);
+  const inputRef = useRef(null);
 
-  // Filter from the provided pokemonList prop (no I/O here)
   function filterPokemons(searchTerm) {
-    if (!searchTerm) {
+    if (!searchTerm?.trim()) {
       setSuggestions([]);
       return;
     }
@@ -19,13 +19,12 @@ export default function SearchBar({ pokemonList = [], onPokemonSelect }) {
     setLoading(true);
     const term = searchTerm.toLowerCase();
 
-    // Support both shapes: [{ name, url }] or [{ name }]
     const results = pokemonList
       .filter((p) => {
         const name = (typeof p === "string" ? p : p?.name) || "";
-        return name.toLowerCase().includes(term);
+        return name.toLowerCase().startsWith(term);
       })
-      .slice(0, 20); // keep list snappy
+      .slice(0, 20);
 
     setSuggestions(results);
     setLoading(false);
@@ -39,7 +38,7 @@ export default function SearchBar({ pokemonList = [], onPokemonSelect }) {
     if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
     debounceTimeout.current = setTimeout(() => {
       filterPokemons(val);
-    }, 200);
+    }, 180);
   }
 
   function handleSelect(item) {
@@ -51,10 +50,19 @@ export default function SearchBar({ pokemonList = [], onPokemonSelect }) {
   }
 
   function handleKeyDown(e) {
+    if (e.key === "Home") {
+      setActiveIndex(0);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "End") {
+      setActiveIndex(suggestions.length - 1);
+      e.preventDefault();
+      return;
+    }
+
     if (suggestions.length === 0) {
-      if (e.key === "Enter" && query.trim()) {
-        onPokemonSelect(query.trim());
-      }
+      if (e.key === "Enter" && query.trim()) onPokemonSelect(query.trim());
       return;
     }
 
@@ -70,8 +78,7 @@ export default function SearchBar({ pokemonList = [], onPokemonSelect }) {
       e.preventDefault();
       if (activeIndex >= 0) handleSelect(suggestions[activeIndex]);
       else if (query.trim()) {
-        onPokemonSelect(query.trim());
-        setSuggestions([]);
+        handleSelect(query.trim());
       }
     } else if (e.key === "Escape") {
       setSuggestions([]);
@@ -92,50 +99,89 @@ export default function SearchBar({ pokemonList = [], onPokemonSelect }) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  // Clear debounce on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
+    };
+  }, []);
+
+  function clearQuery() {
+    setQuery("");
+    setSuggestions([]);
+    setActiveIndex(-1);
+    inputRef.current?.focus();
+  }
+
   return (
-    <div ref={containerRef} className="w-full max-w-md relative">
-      <input
-        type="text"
-        value={query}
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        placeholder="Search Pokémon by name"
-        className="w-full px-4 py-2 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-blue-400"
-        autoComplete="off"
-        aria-activedescendant={
-          activeIndex >= 0 ? `pokemon-option-${activeIndex}` : undefined
-        }
-        aria-controls="pokemon-listbox"
-        aria-expanded={suggestions.length > 0}
-        role="combobox"
-      />
+    <div
+      ref={containerRef}
+      className="relative w-full max-w-xl sm:max-w-2xl lg:max-w-3xl mx-auto"
+    >
+      {/* Input wrapper for clear button and loading badge */}
+      <div className="relative">
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={handleChange}
+          onKeyDown={handleKeyDown}
+          placeholder="Search Pokémon by name"
+          className="w-full px-4 pr-20 py-2 border border-gray-300 rounded-md outline-none focus:ring-2 focus:ring-blue-400"
+          autoComplete="off"
+          aria-activedescendant={
+            activeIndex >= 0 ? `pokemon-option-${activeIndex}` : undefined
+          }
+          aria-controls="pokemon-listbox"
+          aria-expanded={suggestions.length > 0}
+          role="combobox"
+          aria-autocomplete="list"
+        />
 
-      {loading && (
-        <div className="absolute right-3 top-3 text-gray-500 animate-pulse">
-          Loading…
-        </div>
-      )}
+        {/* Loading indicator */}
+        {loading && (
+          <div
+            className="absolute right-12 top-1/2 -translate-y-1/2 text-xs sm:text-sm text-gray-500 animate-pulse"
+            aria-live="polite"
+          >
+            Loading…
+          </div>
+        )}
 
+        {/* Clear button (touch-friendly) */}
+        {query && (
+          <button
+            type="button"
+            onClick={clearQuery}
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded text-sm border border-gray-300 hover:bg-gray-50 active:scale-[0.99]"
+            aria-label="Clear search"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      {/* Suggestions (responsive, full width, anchored) */}
       {suggestions.length > 0 && (
         <ul
           id="pokemon-listbox"
           role="listbox"
-          className="absolute bg-white border border-gray-300 w-full mt-1 rounded shadow z-10 max-h-60 overflow-y-auto"
+          className="absolute left-0 right-0 bg-white border border-gray-300 mt-1 rounded-md shadow z-10 max-h-60 sm:max-h-72 overflow-y-auto"
         >
           {suggestions.map((item, index) => {
             const name = (typeof item === "string" ? item : item?.name) || "";
+            const isActive = activeIndex === index;
+
             return (
               <li
                 key={name}
                 id={`pokemon-option-${index}`}
                 role="option"
-                aria-selected={activeIndex === index}
-                className={`cursor-pointer px-4 py-2 ${
-                  activeIndex === index
-                    ? "bg-blue-600 text-white"
-                    : "hover:bg-blue-100"
+                aria-selected={isActive}
+                className={`cursor-pointer px-4 py-3 text-sm sm:text-base ${
+                  isActive ? "bg-blue-600 text-white" : "hover:bg-blue-100"
                 }`}
-                onMouseDown={() => handleSelect(item)}
+                onMouseDown={() => handleSelect(item)} // select before blur
               >
                 {name.charAt(0).toUpperCase() + name.slice(1)}
               </li>

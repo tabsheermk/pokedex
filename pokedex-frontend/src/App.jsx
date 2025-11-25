@@ -3,11 +3,8 @@ import PokemonCard from "./components/PokemonCard";
 import SearchBar from "./components/SearchBar";
 
 export default function App() {
-  const [pokemon, setPokemon] = useState({});
   const backendUrl = import.meta.env.VITE_APP_BACKEND_URL;
-  const [selectedName, setSelectedName] = useState("");
-  const [loadingPokemon, setLoadingPokemon] = useState(false);
-  const [pokemonError, setPokemonError] = useState(null);
+
   const [pokemonList, setPokemonList] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("pokemonList")) || [];
@@ -16,20 +13,36 @@ export default function App() {
     }
   });
 
+  const [selectedName, setSelectedName] = useState("");
+  const [pokemon, setPokemon] = useState(null);
+  const [loadingPokemon, setLoadingPokemon] = useState(false);
+  const [pokemonError, setPokemonError] = useState(null);
+
   useEffect(() => {
+    if (!backendUrl) return;
     if (pokemonList.length > 0) return;
 
-    fetch(`${backendUrl}/pokemons`)
-      .then((res) => res.json())
-      .then((data) => {
-        setPokemonList(data.results);
-        localStorage.setItem("pokemonList", JSON.stringify(data.results));
-        console.log("Fetched from backend:", data.results);
-      })
-      .catch((error) => console.error("Error fetching pokemons:", error));
-  }, []);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${backendUrl}/pokemons`);
+        const data = await res.json();
+        if (cancelled) return;
+        const results = data?.results ?? [];
+        setPokemonList(results);
+        localStorage.setItem("pokemonList", JSON.stringify(results));
+      } catch {
+        // swallow for now
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [backendUrl, pokemonList.length]);
 
   useEffect(() => {
+    if (!backendUrl) return;
     if (!selectedName) return;
 
     let cancelled = false;
@@ -52,42 +65,74 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedName]);
+  }, [selectedName, backendUrl]);
 
   function handlePokemonSelect(item) {
-    console.log("Selected:", item);
     const name = typeof item === "string" ? item : item?.name;
     if (!name) return;
-    setSelectedName(name.toLowerCase());
+    setPokemon(null);
+    setSelectedName(String(name).toLowerCase());
   }
 
+  const shouldShowCard =
+    !loadingPokemon && !pokemonError && pokemon && Boolean(pokemon.id);
+
   return (
-    <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-semibold">Pokédex</h1>
+    <div className="min-h-screen bg-white">
+      {/* Page container */}
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {/* Centered header */}
+        <header className="pt-8 sm:pt-12">
+          <h1 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">
+            Pokédex
+          </h1>
+          <p className="mt-2 text-center text-sm text-gray-600 sm:text-base">
+            Search a Pokémon and view its details
+          </p>
+        </header>
 
-      <SearchBar
-        pokemonList={pokemonList}
-        onPokemonSelect={handlePokemonSelect}
-      />
+        {/* Centered search bar */}
+        <section className="mt-6 flex justify-center">
+          <div className="w-full max-w-xl sm:max-w-2xl">
+            <SearchBar
+              pokemonList={pokemonList}
+              onPokemonSelect={handlePokemonSelect}
+            />
+          </div>
+        </section>
 
-      {/* Detail pane */}
-      <div className="mt-6">
-        {!selectedName && (
-          <p className="text-gray-600">Select a Pokémon to view details.</p>
-        )}
-        {loadingPokemon && <p>Loading Pokémon…</p>}
-        {pokemonError && <p className="text-red-600">Error: {pokemonError}</p>}
-        {!loadingPokemon && !pokemonError && pokemon && (
-          <PokemonCard
-            id={pokemon.id}
-            name={pokemon.name}
-            sprites={pokemon.sprites}
-            types={pokemon.types}
-            abilities={pokemon.abilities}
-            stats={pokemon.stats}
-          />
-        )}
-      </div>
+        {/* Responsive content area */}
+        <section className="mt-8 pb-12">
+          <div className="grid grid-cols-1 place-items-center">
+            <div className="w-full max-w-xl sm:max-w-2xl lg:max-w-4xl">
+              {loadingPokemon && (
+                <p className="text-center text-gray-700" aria-live="polite">
+                  Loading Pokémon…
+                </p>
+              )}
+
+              {pokemonError && (
+                <p className="text-center text-red-600" role="alert">
+                  Error: {pokemonError}
+                </p>
+              )}
+
+              {shouldShowCard && (
+                <div className="mx-auto">
+                  <PokemonCard
+                    id={pokemon.id}
+                    name={pokemon.name}
+                    sprites={pokemon.sprites}
+                    types={pokemon.types}
+                    abilities={pokemon.abilities}
+                    stats={pokemon.stats}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

@@ -2,76 +2,119 @@ export default function PokemonCard({
   id,
   name,
   sprites,
-  types,
-  abilities,
-  stats,
+  types = [],
+  abilities = [],
+  stats = [],
 }) {
   const displayName = name ? name[0].toUpperCase() + name.slice(1) : "";
 
+  const spriteUrl = sprites?.front_default || "";
+
+  const paddedId = typeof id === "number" ? String(id).padStart(3, "0") : id;
+
   return (
-    <div className="w-72 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-col items-center">
-        <img
-          src={sprites?.front_default}
-          alt={name}
-          className="h-28 w-28 image-render-pixel"
-        />
-        <h2 className="mt-2 text-lg font-semibold tracking-tight">
-          #{id} {displayName}
+    <div className="mx-auto w-full max-w-md sm:max-w-lg rounded-xl border border-gray-200 bg-white p-4 sm:p-6 shadow-sm">
+      {/* Header / Image */}
+      <div className="flex flex-col items-center text-center">
+        <div className="relative w-full aspect-square max-w-[16rem] sm:max-w-[20rem]">
+          {spriteUrl ? (
+            <img
+              src={spriteUrl}
+              alt={displayName || "Pokémon sprite"}
+              className="absolute inset-0 h-full w-full object-contain"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <div
+              className="absolute inset-0 grid place-items-center rounded-md bg-gray-50 text-gray-400"
+              aria-label="No image available"
+            >
+              No image
+            </div>
+          )}
+        </div>
+
+        <h2 className="mt-3 text-xl sm:text-2xl font-semibold tracking-tight">
+          {paddedId ? `#${paddedId} ` : ""}
+          {displayName}
         </h2>
       </div>
 
-      <div className="mt-3">
-        <div className="text-sm font-medium text-gray-700">Types</div>
-        <div className="mt-1 flex flex-wrap gap-2">
-          {types?.map((t, i) => {
-            const typeName = t.type.name;
-            return (
-              <span
-                key={i}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${typeClass(
-                  typeName
-                )}`}
+      {/* Types */}
+      {types.length > 0 && (
+        <section className="mt-4">
+          <h3 className="text-sm font-medium text-gray-700">Types</h3>
+          <div className="mt-2 flex flex-wrap gap-2 justify-center sm:justify-start">
+            {types.map((t, i) => {
+              const typeName = t?.type?.name || "";
+              return (
+                <span
+                  key={`${typeName}-${i}`}
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${typeClass(
+                    typeName
+                  )}`}
+                >
+                  {typeName}
+                </span>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Abilities */}
+      {abilities.length > 0 && (
+        <section className="mt-5">
+          <h3 className="text-sm font-medium text-gray-700">Abilities</h3>
+          <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1 text-sm capitalize text-gray-800">
+            {abilities.map((a, i) => (
+              <li
+                key={`${a?.ability?.name || i}`}
+                className="list-disc list-inside"
               >
-                {typeName}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mt-4">
-        <div className="text-sm font-medium text-gray-700">Abilities</div>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm capitalize text-gray-800">
-          {abilities?.map((a, i) => (
-            <li key={i}>{a.ability.name}</li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="mt-4">
-        <div className="text-sm font-medium text-gray-700">Stats</div>
-        <ul className="mt-2 space-y-2">
-          {stats?.map((s, i) => {
-            const label = s.stat.name.replace("special-", "sp-");
-            const pct = Math.min(100, Math.round((s.base_stat / 255) * 100));
-            return (
-              <li key={i} className="text-xs">
-                <div className="mb-1 flex items-center justify-between">
-                  <span className="capitalize text-gray-700">{label}</span>
-                  <span className="font-mono text-gray-900">{s.base_stat}</span>
-                </div>
-                <div className="h-2 w-full rounded bg-gray-200">
-                  <div
-                    className="h-2 rounded bg-gray-800"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
+                {a?.ability?.name}
               </li>
-            );
-          })}
-        </ul>
-      </div>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Stats */}
+      {stats.length > 0 && (
+        <section className="mt-5">
+          <h3 className="text-sm font-medium text-gray-700">Stats</h3>
+          <ul className="mt-3 space-y-3">
+            {stats.map((s, i) => {
+              const label = (s?.stat?.name || "").replace("special-", "sp-");
+              const base = Number(s?.base_stat) || 0;
+              const pct = Math.min(100, Math.round((base / 255) * 100));
+              return (
+                <li key={`${label}-${i}`} className="text-xs sm:text-sm">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="capitalize text-gray-700">{label}</span>
+                    <span className="font-mono text-gray-900">{base}</span>
+                  </div>
+                  <div
+                    className="h-2 w-full rounded bg-gray-200"
+                    role="progressbar"
+                    aria-valuenow={base}
+                    aria-valuemin={0}
+                    aria-valuemax={255}
+                    aria-label={`${label} ${base}`}
+                    title={`${label}: ${base}`}
+                  >
+                    <div
+                      className="h-2 rounded bg-gray-800"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
