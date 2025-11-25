@@ -12,7 +12,7 @@ public class CacheMonitor {
 
     private final CacheManager cacheManager;
 
-    @Scheduled(fixedRate = 10000)
+    @Scheduled(fixedRate = 60000)
     public void logCacheStats() {
         Cache cache = cacheManager.getCache("pokemon");
         if (cache == null) return;
