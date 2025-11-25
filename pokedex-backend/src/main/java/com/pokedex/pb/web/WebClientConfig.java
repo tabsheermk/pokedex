@@ -1,4 +1,4 @@
-package com.pokedex.pb.webclient;
+package com.pokedex.pb.web;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
