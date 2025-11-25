@@ -2,6 +2,7 @@ package com.pokedex.pb.service;
 
 import com.pokedex.pb.dto.PokemonListResponse;
 import com.pokedex.pb.dto.PokemonResponse;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -16,9 +17,10 @@ public class PokedexService {
         this.pokeClient = pokeClient;
     }
 
-    public PokemonResponse getPokemon(String nameOrId) {
+    @Cacheable(cacheNames = "pokemon", key = "'name:' + #name")
+    public PokemonResponse getPokemon(String name) {
         return pokeClient.get()
-                .uri("/pokemon/{id}", nameOrId)
+                .uri("/pokemon/{name}", name)
                 .retrieve()
                 .bodyToMono(PokemonResponse.class)
                 .block();
